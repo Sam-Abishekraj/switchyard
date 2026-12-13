@@ -1,9 +1,9 @@
 import pytest
-from tests.fakes import ScriptedProvider, make_router, ok_result, sample_request
 
 from switchyard.breaker import OPEN
 from switchyard.errors import ProviderError
 from switchyard.routing import build_runtime
+from tests.fakes import ScriptedProvider, make_router, ok_result, sample_request
 
 
 async def _no_sleep(_seconds: float) -> None:

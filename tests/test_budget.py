@@ -1,10 +1,10 @@
 import threading
 
 import pytest
-from tests.conftest import create_key, create_team
 
 from switchyard.db import Database
 from switchyard.usage import reservation_cost
+from tests.conftest import create_key, create_team
 
 
 @pytest.fixture

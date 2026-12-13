@@ -1,10 +1,10 @@
 import pytest
 from redis.asyncio import Redis
 from redis.exceptions import RedisError
-from tests.conftest import create_key, create_team, redis_test_url
 
 from switchyard.errors import RateLimited, RateLimitUnavailable
 from switchyard.ratelimit import RateLimiter
+from tests.conftest import create_key, create_team, redis_test_url
 
 
 @pytest.fixture
