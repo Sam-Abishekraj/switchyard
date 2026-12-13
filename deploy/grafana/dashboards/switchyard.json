@@ -3,21 +3,21 @@
   "title": "Switchyard",
   "timezone": "browser",
   "schemaVersion": 39,
-  "version": 1,
+  "version": 2,
   "refresh": "10s",
   "tags": ["switchyard"],
-  "time": {"from": "now-1h", "to": "now"},
+  "time": {"from": "now-15m", "to": "now"},
   "panels": [
     {
       "id": 1,
       "type": "timeseries",
-      "title": "Requests",
+      "title": "Requests by provider",
       "datasource": {"type": "prometheus", "uid": "prometheus"},
       "gridPos": {"h": 8, "w": 12, "x": 0, "y": 0},
       "targets": [
         {
-          "expr": "sum(rate(switchyard_requests_total[1m])) by (outcome)",
-          "legendFormat": "{{outcome}}",
+          "expr": "sum(increase(switchyard_requests_total{provider!=\"\"}[15m])) by (provider)",
+          "legendFormat": "{{provider}}",
           "refId": "A"
         }
       ]
@@ -45,13 +45,13 @@
     {
       "id": 3,
       "type": "timeseries",
-      "title": "Tokens",
+      "title": "Fallbacks",
       "datasource": {"type": "prometheus", "uid": "prometheus"},
       "gridPos": {"h": 8, "w": 8, "x": 0, "y": 8},
       "targets": [
         {
-          "expr": "sum(rate(switchyard_tokens_total[5m])) by (kind)",
-          "legendFormat": "{{kind}}",
+          "expr": "sum(increase(switchyard_fallbacks_total[15m])) by (from_provider, to_provider)",
+          "legendFormat": "{{from_provider}} to {{to_provider}}",
           "refId": "A"
         }
       ]
@@ -59,13 +59,14 @@
     {
       "id": 4,
       "type": "timeseries",
-      "title": "Fallbacks",
+      "title": "Rate limit rejections",
+      "description": "HTTP 429s from the team or key token bucket.",
       "datasource": {"type": "prometheus", "uid": "prometheus"},
       "gridPos": {"h": 8, "w": 8, "x": 8, "y": 8},
       "targets": [
         {
-          "expr": "sum(rate(switchyard_fallbacks_total[5m])) by (from_provider, to_provider)",
-          "legendFormat": "{{from_provider}} to {{to_provider}}",
+          "expr": "sum(increase(switchyard_rate_limit_rejections_total[15m])) by (team)",
+          "legendFormat": "{{team}}",
           "refId": "A"
         }
       ]
@@ -78,7 +79,7 @@
       "gridPos": {"h": 8, "w": 8, "x": 16, "y": 8},
       "targets": [
         {
-          "expr": "sum(rate(switchyard_budget_rejections_total[5m])) by (team)",
+          "expr": "sum(increase(switchyard_budget_rejections_total[15m])) by (team)",
           "legendFormat": "{{team}}",
           "refId": "A"
         }
@@ -90,7 +91,7 @@
       "title": "Circuit breaker state",
       "description": "0 closed, 1 half-open, 2 open.",
       "datasource": {"type": "prometheus", "uid": "prometheus"},
-      "gridPos": {"h": 8, "w": 24, "x": 0, "y": 16},
+      "gridPos": {"h": 7, "w": 24, "x": 0, "y": 16},
       "fieldConfig": {"defaults": {"min": 0, "max": 2, "decimals": 0}},
       "targets": [
         {
