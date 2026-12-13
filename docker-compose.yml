@@ -1,0 +1,87 @@
+# Local stack: gateway, Redis, Prometheus, Grafana.
+# Memory caps are set so the stack stays well under 8 GB on a laptop.
+# Ollama is not included. Point OLLAMA_BASE_URL at an Ollama you already run.
+
+services:
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--maxmemory", "64mb", "--maxmemory-policy", "allkeys-lru", "--save", "", "--appendonly", "no"]
+    ports:
+      - "6379:6379"
+    mem_limit: 96m
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  gateway:
+    build: .
+    ports:
+      - "8000:8000"
+    environment:
+      DATABASE_PATH: /data/switchyard.db
+      REDIS_URL: redis://redis:6379/0
+      ADMIN_API_KEY: ${ADMIN_API_KEY:-dev-admin-change-me}
+      BOOTSTRAP_TEAM_NAME: ${BOOTSTRAP_TEAM_NAME:-support}
+      BOOTSTRAP_API_KEY: ${BOOTSTRAP_API_KEY:-sk-local-demo-change-me}
+      BOOTSTRAP_TOKEN_BUDGET: ${BOOTSTRAP_TOKEN_BUDGET:-1000000}
+      BOOTSTRAP_COST_BUDGET_USD: ${BOOTSTRAP_COST_BUDGET_USD:-0}
+      BOOTSTRAP_TEAM_RPS: ${BOOTSTRAP_TEAM_RPS:-10}
+      BOOTSTRAP_TEAM_BURST: ${BOOTSTRAP_TEAM_BURST:-20}
+      BOOTSTRAP_KEY_RPS: ${BOOTSTRAP_KEY_RPS:-5}
+      BOOTSTRAP_KEY_BURST: ${BOOTSTRAP_KEY_BURST:-10}
+      RATE_LIMIT_ON_REDIS_ERROR: ${RATE_LIMIT_ON_REDIS_ERROR:-open}
+      GROQ_API_KEY: ${GROQ_API_KEY:-}
+      GROQ_MODEL: ${GROQ_MODEL:-llama-3.1-8b-instant}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      GEMINI_MODEL: ${GEMINI_MODEL:-gemini-2.0-flash}
+      OLLAMA_BASE_URL: ${OLLAMA_BASE_URL:-}
+      OLLAMA_MODEL: ${OLLAMA_MODEL:-llama3.2}
+      ENABLE_MOCK: ${ENABLE_MOCK:-true}
+      OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}
+      OTEL_SERVICE_NAME: switchyard
+    volumes:
+      - gateway-data:/data
+    depends_on:
+      redis:
+        condition: service_healthy
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    mem_limit: 512m
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health')"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+
+  prometheus:
+    image: prom/prometheus:v2.55.1
+    volumes:
+      - ./deploy/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.retention.time=6h
+      - --storage.tsdb.retention.size=200MB
+    ports:
+      - "9090:9090"
+    mem_limit: 384m
+
+  grafana:
+    image: grafana/grafana:11.4.0
+    ports:
+      - "3000:3000"
+    environment:
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
+      GF_AUTH_DISABLE_LOGIN_FORM: "false"
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: admin
+      GF_USERS_DEFAULT_THEME: light
+    volumes:
+      - ./deploy/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./deploy/grafana/dashboards:/var/lib/grafana/dashboards:ro
+    mem_limit: 384m
+
+volumes:
+  gateway-data:
