@@ -82,6 +82,18 @@ curl -s http://localhost:8000/v1/chat/completions \
   -d '{"model":"fast","messages":[{"role":"user","content":"hello"}],"max_tokens":32}'
 ```
 
+A 200 from that call, then a 429 and a 402, on the running stack.
+
+![Chat completion, rate limit, and budget rejection](docs/images/gateway-responses.png)
+
+The same traffic on the Grafana dashboard provisioned with the stack.
+
+![Requests, latency, fallbacks, 429s, and budget rejections](docs/images/grafana-dashboard.png)
+
+Prometheus scraping the gateway.
+
+![Switchyard target up in Prometheus](docs/images/prometheus-targets.png)
+
 Add `"stream": true` for SSE. Create another team with the admin key:
 
 ```bash
