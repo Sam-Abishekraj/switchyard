@@ -119,20 +119,18 @@ GitHub Actions runs `ruff check` and `pytest` against a Redis service container.
 
 ## Measured results
 
-These numbers are from one run of `python scripts/bench.py` on a 4 vCPU Intel Xeon VM, Python 3.12, Redis 7.0.15 on localhost. The script flushes Redis database 15, starts the gateway, and talks only to the mock provider. No Groq or Gemini key was set, so there are no live-provider numbers here. A second run will not match to the microsecond. Percentiles are linear interpolation.
+One run of `python scripts/bench.py` on a 4 vCPU Intel Xeon VM, Python 3.12, Redis 7.0.15 on localhost. The script flushes Redis database 15, starts the gateway, and talks only to the mock provider. No Groq or Gemini key was set. The script prints times rounded to two decimal places, which is what this table shows. A second run will move them a little.
 
-Overhead is the caller's elapsed time minus `X-Switchyard-Provider-Ms`. The mock was not given any sleep, so the difference is the gateway plus one localhost HTTP round trip. `handler_p50_ms` and `handler_p95_ms` are `X-Switchyard-Handler-Ms` minus the same provider time. That header is written with three decimal places, so those two figures are percentiles of rounded samples. 300 requests, after 30 warmup, one at a time:
+Overhead is caller time minus `X-Switchyard-Provider-Ms`: 300 requests after 30 warmup, one at a time, mock with no added delay. That includes one localhost HTTP round trip. Handler time is `X-Switchyard-Handler-Ms` minus the same provider time. Fallback uses `fallback-demo` (`MAX_ATTEMPTS=2`, `RETRY_BASE_SECONDS=0.05`, breaker threshold 5): the first provider returns 503 and the second returns 200. The rate-limit key has burst 5 and refills at 0.1 tokens per second. The team bucket is much larger. 0.06 s does not refill a sixth token, so 5 allowed is the whole burst.
 
-```text
-client_p50_ms  2.1408199999844877
-client_p95_ms  2.6952944999592674
-handler_p50_ms 0.9964999999999999
-handler_p95_ms 1.3212000000000002
-```
-
-Fallback: alias `fallback-demo`, whose first provider returns 503 and whose second returns 200. `MAX_ATTEMPTS=2`, `RETRY_BASE_SECONDS=0.05`, breaker threshold 5. 100 of 100 requests returned 200 from `mock`.
-
-Rate limit: a new key with burst 5 and refill 0.1 tokens/second, team bucket much larger. 30 requests with no delay between them. 5 were allowed and 25 got HTTP 429. The loop took 0.05949951100001272 seconds. Refill over that interval is 0.1 times the elapsed time, which is under 0.01 token, so the bucket should allow 5 and not a 6th. It allowed 5.
+| Result | Value |
+| --- | --- |
+| Client p50 | 2.14 ms |
+| Client p95 | 2.70 ms |
+| Handler p50 | 1.00 ms |
+| Handler p95 | 1.32 ms |
+| Fallback | 100 of 100 |
+| Rate limit | 5 allowed, 25 rejected, 0.06 s |
 
 ## Limits
 

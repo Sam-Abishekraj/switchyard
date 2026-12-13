@@ -174,24 +174,24 @@ def run_cases(base: str) -> dict:
             else:
                 other += 1
         elapsed_s = time.perf_counter() - started
+        expected_max = RATE_BURST + math.floor(RATE_RPS * elapsed_s) + 1
 
     return {
         "redis_url": redis_url(),
         "overhead": {
             "description": (
                 "Sequential requests to the in-process mock with no added delay, "
-                "after a warmup. client_p50_ms is the caller's elapsed time minus "
-                "the provider time reported by X-Switchyard-Provider-Ms. That difference "
-                "is the gateway plus one localhost HTTP round trip. handler_p50_ms is "
-                "X-Switchyard-Handler-Ms minus the same provider time, so it excludes "
-                "the client stack. Percentiles use linear interpolation."
+                "after a warmup. Client time minus X-Switchyard-Provider-Ms includes "
+                "one localhost HTTP round trip. Handler time is X-Switchyard-Handler-Ms "
+                "minus the same provider time. Percentiles use linear interpolation. "
+                "Printed times are rounded to two decimal places."
             ),
             "warmup": WARMUP,
             "n": OVERHEAD_N,
-            "client_p50_ms": percentile(client_over, 0.50),
-            "client_p95_ms": percentile(client_over, 0.95),
-            "handler_p50_ms": percentile(handler_over, 0.50),
-            "handler_p95_ms": percentile(handler_over, 0.95),
+            "client_p50_ms": round(percentile(client_over, 0.50), 2),
+            "client_p95_ms": round(percentile(client_over, 0.95), 2),
+            "handler_p50_ms": round(percentile(handler_over, 0.50), 2),
+            "handler_p95_ms": round(percentile(handler_over, 0.95), 2),
         },
         "fallback": {
             "description": (
@@ -200,13 +200,14 @@ def run_cases(base: str) -> dict:
             ),
             "n": FALLBACK_N,
             "succeeded": succeeded,
-            "success_rate": succeeded / FALLBACK_N,
+            "success_rate": round(succeeded / FALLBACK_N, 2),
             "providers": providers,
         },
         "rate_limit": {
             "description": (
                 "A fresh key bucket with the configured burst and refill, "
-                "requests sent with no delay. The team bucket is much larger."
+                "requests sent with no delay. The team bucket is much larger. "
+                "Elapsed time is rounded to two decimal places."
             ),
             "burst": RATE_BURST,
             "rps": RATE_RPS,
@@ -214,11 +215,30 @@ def run_cases(base: str) -> dict:
             "allowed": allowed,
             "limited": limited,
             "other": other,
-            "elapsed_s": elapsed_s,
+            "elapsed_s": round(elapsed_s, 2),
             "expected_min": RATE_BURST,
-            "expected_max": RATE_BURST + math.floor(RATE_RPS * elapsed_s) + 1,
+            "expected_max": expected_max,
         },
     }
+
+
+def format_report(report: dict) -> str:
+    overhead = report["overhead"]
+    fallback = report["fallback"]
+    rate = report["rate_limit"]
+    return "\n".join(
+        [
+            f"client p50: {overhead['client_p50_ms']:.2f} ms",
+            f"client p95: {overhead['client_p95_ms']:.2f} ms",
+            f"handler p50: {overhead['handler_p50_ms']:.2f} ms",
+            f"handler p95: {overhead['handler_p95_ms']:.2f} ms",
+            f"fallback: {fallback['succeeded']} of {fallback['n']}",
+            (
+                f"rate limit: {rate['allowed']} allowed, "
+                f"{rate['limited']} rejected, {rate['elapsed_s']:.2f} s"
+            ),
+        ]
+    )
 
 
 def main() -> int:
@@ -286,7 +306,7 @@ def main() -> int:
             sys.stderr.write(log_path.read_text(errors="replace"))
 
     text = json.dumps(report, indent=2)
-    print(text)
+    print(format_report(report))
     Path("bench-results.json").write_text(text + "\n")
     rate = report["rate_limit"]
     if report["fallback"]["succeeded"] != report["fallback"]["n"]:
