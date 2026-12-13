@@ -1,0 +1,10 @@
+.git
+.venv
+.pytest_cache
+.ruff_cache
+**/__pycache__
+data
+tests
+.env
+*.db
+bench-results.json
